@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Plantilla que crea una VPC solicitando el direccionamiento CIDR como parámetro
+
+Parameters:
+  VpcCidr:
+    Type: String
+    Description: CIDR de la VPC (por ejemplo 10.0.0.0/16)
+    Default: "192.168.0.0/20"
+
+  VpcName:
+    Type: String
+    Description: "Nombre para etiquetar la VPC"
+    Default: "mi-vpc-sebas"
+
+  SubnetCidr:
+    Type: String
+    Description: "Direccionamiento subred"
+    Default: "192.168.1.0/24"
+
+  InstanceType:
+    Type: String
+    Description: Tipo de instancia EC2
+    Default: t2.micro
+
+  KeyPairName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Nombre del Key Pair para acceso SSH
+    
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: "ID de la AMI a usar para la instancia EC2 (ej: Amazon Linux)"
+    Default: "ami-07ff62358b87c7116"
+
+  SshAllowedCidr:
+    Type: String
+    Description: CIDR permitido para acceso SSH (por ejemplo 0.0.0.0/0)
+    Default: "0.0.0.0/0"
+
+Resources:
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Ref VpcName
+
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: !Ref SubnetCidr
+      Tags:
+        - Key: Name
+          Value: !Sub "${VpcName}-subnet"
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Permite acceso SSH a la instancia
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshAllowedCidr
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+
+  EC2Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref AmiId
+      KeyName: !Ref KeyPairName
+      SubnetId: !Ref Subnet
+      Tags:
+        - Key: Name
+          Value: !Sub "${VpcName}-ec2"
+
+Outputs:
+  VpcId:
+    Description: ID de la VPC creada
+    Value: !Ref VPC
+
+  VpcCidrOut:
+    Description: CIDR configurado en la VPC
+    Value: !Ref VpcCidr
+
+  SubnetId:
+    Description: ID de la subred creada
+    Value: !Ref Subnet
+
+  SubnetCidr:
+    Description: CIDR configurado en la subred
+    Value: !Ref SubnetCidr
+
+  InstanceId:
+    Description: ID de la instancia EC2 creada
+    Value: !Ref EC2Instance
